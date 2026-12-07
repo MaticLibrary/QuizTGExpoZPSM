@@ -1,12 +1,41 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { TESTS } from '../data/tests';
 import type { HomeNavigation } from '../navigation/types';
+import { fetchTests } from '../api/remote';
+import { useRemote } from '../api/useRemote';
+import { FONTS } from '../theme';
 
 export default function HomeScreen() {
   const navigation = useNavigation<HomeNavigation>();
   const insets = useSafeAreaInsets();
+  const remote = useRemote(fetchTests);
+
+  if (remote.loading) {
+    return (
+      <View style={styles.state}>
+        <ActivityIndicator size="large" color="#1d4f83" />
+      </View>
+    );
+  }
+
+  if (remote.error) {
+    return (
+      <View style={styles.state}>
+        <Text style={styles.errorText}>{remote.error}</Text>
+        <Pressable style={styles.retry} onPress={() => void remote.reload()}>
+          <Text style={styles.retryText}>Spróbuj ponownie</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
@@ -14,7 +43,7 @@ export default function HomeScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {TESTS.map((test) => (
+        {remote.data?.map((test) => (
           <Pressable
             key={test.id}
             style={({ pressed }) => [
@@ -22,7 +51,7 @@ export default function HomeScreen() {
               pressed && styles.cardPressed,
             ]}
             onPress={() =>
-              navigation.navigate('Quiz', { testId: test.id })
+              navigation.navigate('Quiz', { testId: test.id, testName: test.name })
             }
           >
             <Text style={styles.cardTitle}>{test.name}</Text>
@@ -70,17 +99,19 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     color: '#1d4f83',
+    fontFamily: FONTS.heading,
     fontSize: 15,
-    fontWeight: '700',
   },
   cardDescription: {
     marginTop: 3,
     color: '#565656',
+    fontFamily: FONTS.text,
     fontSize: 12,
   },
   cardCount: {
     marginTop: 4,
     color: '#7a7a7a',
+    fontFamily: FONTS.text,
     fontSize: 11,
   },
   footer: {
@@ -92,7 +123,32 @@ const styles = StyleSheet.create({
   },
   footerText: {
     color: '#ffffff',
+    fontFamily: FONTS.heading,
     fontSize: 12,
-    fontWeight: '700',
+  },
+  state: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 24,
+  },
+  errorText: {
+    color: '#777777',
+    fontFamily: FONTS.text,
+    textAlign: 'center',
+  },
+  retry: {
+    marginTop: 12,
+    paddingHorizontal: 16,
+    height: 40,
+    borderRadius: 7,
+    backgroundColor: '#1d5d98',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryText: {
+    color: '#ffffff',
+    fontFamily: FONTS.heading,
   },
 });

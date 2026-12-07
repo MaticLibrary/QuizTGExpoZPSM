@@ -1,4 +1,12 @@
 import 'react-native-gesture-handler';
+import {
+  Merriweather_700Bold,
+  useFonts as useMerriweather,
+} from '@expo-google-fonts/merriweather';
+import {
+  OpenSans_400Regular,
+  useFonts as useOpenSans,
+} from '@expo-google-fonts/open-sans';
 import { NavigationContainer } from '@react-navigation/native';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -9,6 +17,8 @@ import { acceptTerms, hasAcceptedTerms } from './storage/storage';
 
 export default function App() {
   const [accepted, setAccepted] = useState<boolean | null>(null);
+  const [merriweatherReady] = useMerriweather({ Merriweather_700Bold });
+  const [openSansReady] = useOpenSans({ OpenSans_400Regular });
 
   useEffect(() => {
     hasAcceptedTerms()
@@ -21,7 +31,7 @@ export default function App() {
     setAccepted(true);
   }
 
-  if (accepted === null) {
+  if (accepted === null || !merriweatherReady || !openSansReady) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color="#1d4f83" />

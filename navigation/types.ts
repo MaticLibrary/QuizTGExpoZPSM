@@ -7,8 +7,8 @@ import type { DrawerNavigationProp } from '@react-navigation/drawer';
 
 export type HomeStackParamList = {
   Home: undefined;
-  Quiz: { testId: string };
-  Score: { testId: string; score: number; total: number };
+  Quiz: { testId: string; testName?: string };
+  Score: { testId: string; testName: string; score: number; total: number };
 };
 
 export type RootDrawerParamList = {

@@ -1,10 +1,11 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { TESTS } from '../data/tests';
-import { TASKS } from '../data/tasks';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { fetchTasks } from '../api/remote';
+import { useRemote } from '../api/useRemote';
+import { FONTS } from '../theme';
 import type { HomeStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'Quiz'>;
@@ -12,11 +13,15 @@ type Props = NativeStackScreenProps<HomeStackParamList, 'Quiz'>;
 export default function QuizScreen({ route }: Props) {
   const navigation =
     useNavigation<NativeStackNavigationProp<HomeStackParamList, 'Quiz'>>();
-  const test = TESTS.find((item) => item.id === route.params.testId);
-  const tasks = TASKS[route.params.testId] ?? [];
+  const loadTasks = useCallback(
+    () => fetchTasks(route.params.testId),
+    [route.params.testId]
+  );
+  const remote = useRemote(loadTasks);
+  const tasks = remote.data ?? [];
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
-  const [remaining, setRemaining] = useState(tasks[0]?.duration ?? 0);
+  const [remaining, setRemaining] = useState(-1);
   const advancing = useRef(false);
   const task = tasks[index];
 
@@ -30,6 +35,7 @@ export default function QuizScreen({ route }: Props) {
     if (index >= tasks.length - 1) {
       navigation.replace('Score', {
         testId: route.params.testId,
+        testName: route.params.testName ?? 'Test',
         score: nextScore,
         total: tasks.length,
       });
@@ -45,6 +51,11 @@ export default function QuizScreen({ route }: Props) {
 
   useEffect(() => {
     if (!task) return;
+    setRemaining(task.duration);
+  }, [task]);
+
+  useEffect(() => {
+    if (!task) return;
     const timer = setInterval(() => {
       setRemaining((left) => (left <= 1 ? 0 : left - 1));
     }, 1000);
@@ -57,6 +68,25 @@ export default function QuizScreen({ route }: Props) {
     }
   }, [remaining, task]);
 
+  if (remote.loading) {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator size="large" color="#1d4f83" />
+      </View>
+    );
+  }
+
+  if (remote.error) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.errorText}>{remote.error}</Text>
+        <Pressable style={styles.retry} onPress={() => void remote.reload()}>
+          <Text style={styles.retryText}>Spróbuj ponownie</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   if (!task) {
     return (
       <View style={styles.container}>
@@ -68,7 +98,7 @@ export default function QuizScreen({ route }: Props) {
   return (
     <View style={styles.screen}>
       <View style={styles.headerRow}>
-        <Text style={styles.testName}>{test?.name ?? 'Test'} · {index + 1}/{tasks.length}</Text>
+        <Text style={styles.testName}>{route.params.testName ?? 'Test'} · {index + 1}/{tasks.length}</Text>
         <Text style={styles.timer}>{remaining}s</Text>
       </View>
 
@@ -107,17 +137,19 @@ const styles = StyleSheet.create({
   },
   testName: {
     color: '#777777',
+    fontFamily: FONTS.text,
     fontSize: 11,
   },
   timer: {
     color: '#777777',
+    fontFamily: FONTS.heading,
     fontSize: 11,
   },
   question: {
     marginTop: 18,
     color: '#1d4f83',
+    fontFamily: FONTS.heading,
     fontSize: 16,
-    fontWeight: '700',
   },
   answers: {
     marginTop: 12,
@@ -133,11 +165,30 @@ const styles = StyleSheet.create({
   },
   answerText: {
     color: '#1d4f83',
+    fontFamily: FONTS.text,
     fontSize: 12,
   },
   title: {
     color: '#1d4f83',
+    fontFamily: FONTS.heading,
     fontSize: 22,
-    fontWeight: '700',
+  },
+  errorText: {
+    color: '#777777',
+    fontFamily: FONTS.text,
+    textAlign: 'center',
+  },
+  retry: {
+    marginTop: 12,
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 7,
+    backgroundColor: '#1d5d98',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryText: {
+    color: '#ffffff',
+    fontFamily: FONTS.heading,
   },
 });

@@ -1,36 +1,54 @@
 import { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import type { Result } from '../data/results';
-import { getJSON, RESULTS_KEY } from '../storage/storage';
+import { fetchResults } from '../api/remote';
+import { useRemote } from '../api/useRemote';
+import { FONTS } from '../theme';
 
 export default function ResultsScreen() {
-  const [results, setResults] = useState<Result[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-
-  const loadResults = useCallback(async () => {
-    const stored = await getJSON<Result[]>(RESULTS_KEY);
-    setResults(Array.isArray(stored) ? stored : []);
-  }, []);
+  const remote = useRemote(fetchResults);
+  const results = remote.data ?? [];
 
   useFocusEffect(
     useCallback(() => {
-      void loadResults();
-    }, [loadResults])
+      void remote.reload();
+    }, [remote.reload])
   );
 
   async function refresh() {
     setRefreshing(true);
     try {
-      await loadResults();
+      await remote.reload();
     } finally {
       setRefreshing(false);
+    }
+
+    if (remote.loading && !refreshing) {
+      return (
+        <View style={styles.state}>
+          <ActivityIndicator size="large" color="#1d4f83" />
+        </View>
+      );
+    }
+
+    if (remote.error) {
+      return (
+        <View style={styles.state}>
+          <Text style={styles.errorText}>{remote.error}</Text>
+          <Pressable style={styles.retry} onPress={() => void remote.reload()}>
+            <Text style={styles.retryText}>Spróbuj ponownie</Text>
+          </Pressable>
+        </View>
+      );
     }
   }
 
@@ -43,7 +61,7 @@ export default function ResultsScreen() {
           results.length === 0 ? styles.emptyContent : styles.listContent
         }
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} />
         }
         ListEmptyComponent={
           <Text style={styles.emptyText}>Nie ma jeszcze żadnych wyników.</Text>
@@ -81,6 +99,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     color: '#777777',
+    fontFamily: FONTS.text,
   },
   row: {
     minHeight: 64,
@@ -94,16 +113,42 @@ const styles = StyleSheet.create({
   },
   nick: {
     color: '#1d4f83',
-    fontWeight: '700',
+    fontFamily: FONTS.heading,
   },
   meta: {
     marginTop: 4,
     color: '#777777',
+    fontFamily: FONTS.text,
     fontSize: 10,
   },
   result: {
     color: '#1d4f83',
+    fontFamily: FONTS.heading,
     fontSize: 16,
-    fontWeight: '700',
+  },
+  state: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 24,
+  },
+  errorText: {
+    color: '#777777',
+    fontFamily: FONTS.text,
+    textAlign: 'center',
+  },
+  retry: {
+    marginTop: 12,
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 7,
+    backgroundColor: '#1d5d98',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryText: {
+    color: '#ffffff',
+    fontFamily: FONTS.heading,
   },
 });

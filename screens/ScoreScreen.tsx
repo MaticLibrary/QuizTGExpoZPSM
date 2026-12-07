@@ -1,20 +1,27 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { TESTS } from '../data/tests';
 import type { Result } from '../data/results';
 import type { HomeStackParamList } from '../navigation/types';
 import { getJSON, RESULTS_KEY, setJSON } from '../storage/storage';
+import { sendResult } from '../api/remote';
+import { FONTS } from '../theme';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'Score'>;
 
 export default function ScoreScreen({ route, navigation }: Props) {
   const [nick, setNick] = useState('');
   const saved = useRef(false);
+  const sending = useRef(false);
+  const sent = useRef(false);
   const resultId = useRef(`${Date.now()}-${route.params.testId}`);
-  const test = TESTS.find((item) => item.id === route.params.testId);
+  const testName = route.params.testName;
+  const [status, setStatus] = useState('Zapisuję wynik na tym urządzeniu...');
 
-  async function saveResult() {
+  async function saveResult(send: boolean) {
+    if (sending.current) return;
+    if (send) sending.current = true;
+
     const now = new Date();
     const date = [
       now.getFullYear(),
@@ -27,7 +34,7 @@ export default function ScoreScreen({ route, navigation }: Props) {
       nick: nick.trim() || 'Pseudonim',
       score: route.params.score,
       total: route.params.total,
-      type: test?.name ?? route.params.testId,
+      type: testName,
       date,
     };
 
@@ -38,11 +45,33 @@ export default function ScoreScreen({ route, navigation }: Props) {
       : [result, ...results];
     await setJSON(RESULTS_KEY, updated);
     saved.current = true;
+
+    if (!send) {
+      setStatus(saved.current ? 'Zapisano na tym urządzeniu.' : 'Zapisano na tym urządzeniu.');
+      return;
+    }
+
+    setStatus('Zapisano na tym urządzeniu. Wysyłanie...');
+    try {
+      await sendResult({
+        nick: result.nick,
+        score: result.score,
+        total: result.total,
+        type: result.type,
+      });
+      sent.current = true;
+      setStatus('Wysłano na serwer i zapisano na tym urządzeniu.');
+    } catch (caught) {
+      console.warn(caught);
+      setStatus('Zapisano na tym urządzeniu. Nie udało się wysłać.');
+    } finally {
+      sending.current = false;
+    }
   }
 
   useEffect(() => {
     if (!saved.current) {
-      void saveResult();
+      void saveResult(true);
     }
   }, []);
 
@@ -51,7 +80,7 @@ export default function ScoreScreen({ route, navigation }: Props) {
       <Text style={styles.score}>
         {route.params.score} / {route.params.total}
       </Text>
-      <Text style={styles.testName}>{test?.name ?? 'Test'}</Text>
+      <Text style={styles.testName}>{testName}</Text>
 
       <View style={styles.footer}>
         <TextInput
@@ -60,8 +89,15 @@ export default function ScoreScreen({ route, navigation }: Props) {
           placeholder="Pseudonim"
           style={styles.input}
         />
-        <Pressable style={styles.saveButton} onPress={() => void saveResult()}>
-          <Text style={styles.saveText}>Zapisz wynik</Text>
+        <Text style={styles.status}>{status}</Text>
+        <Pressable
+          style={[styles.saveButton, sending.current && styles.saveButtonDisabled]}
+          disabled={sending.current}
+          onPress={() => void saveResult(!sent.current)}
+        >
+          <Text style={styles.saveText}>
+            {sent.current ? 'Zapisz zmieniony pseudonim' : 'Zapisz wynik'}
+          </Text>
         </Pressable>
         <Pressable
           style={styles.backButton}
@@ -83,13 +119,14 @@ const styles = StyleSheet.create({
     marginTop: 110,
     textAlign: 'center',
     color: '#1d4f83',
+    fontFamily: FONTS.heading,
     fontSize: 42,
-    fontWeight: '700',
   },
   testName: {
     marginTop: 8,
     textAlign: 'center',
     color: '#666666',
+    fontFamily: FONTS.text,
   },
   footer: {
     position: 'absolute',
@@ -103,6 +140,7 @@ const styles = StyleSheet.create({
     borderColor: '#d0d9e4',
     borderRadius: 6,
     paddingHorizontal: 12,
+    fontFamily: FONTS.text,
   },
   saveButton: {
     height: 44,
@@ -114,7 +152,7 @@ const styles = StyleSheet.create({
   },
   saveText: {
     color: '#ffffff',
-    fontWeight: '700',
+    fontFamily: FONTS.heading,
   },
   backButton: {
     marginTop: 18,
@@ -122,5 +160,16 @@ const styles = StyleSheet.create({
   },
   backText: {
     color: '#1d5d98',
+    fontFamily: FONTS.text,
+  },
+  status: {
+    marginBottom: 8,
+    color: '#777777',
+    fontFamily: FONTS.text,
+    fontSize: 11,
+    textAlign: 'center',
+  },
+  saveButtonDisabled: {
+    opacity: 0.55,
   },
 });
