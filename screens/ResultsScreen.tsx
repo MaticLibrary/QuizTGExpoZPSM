@@ -31,25 +31,25 @@ export default function ResultsScreen() {
     } finally {
       setRefreshing(false);
     }
+  }
 
-    if (remote.loading && !refreshing) {
-      return (
-        <View style={styles.state}>
-          <ActivityIndicator size="large" color="#1d4f83" />
-        </View>
-      );
-    }
+  if (remote.loading) {
+    return (
+      <View style={styles.state}>
+        <ActivityIndicator size="large" color="#1d4f83" />
+      </View>
+    );
+  }
 
-    if (remote.error) {
-      return (
-        <View style={styles.state}>
-          <Text style={styles.errorText}>{remote.error}</Text>
-          <Pressable style={styles.retry} onPress={() => void remote.reload()}>
-            <Text style={styles.retryText}>Spróbuj ponownie</Text>
-          </Pressable>
-        </View>
-      );
-    }
+  if (remote.error) {
+    return (
+      <View style={styles.state}>
+        <Text style={styles.errorText}>{remote.error}</Text>
+        <Pressable style={styles.retry} onPress={() => void remote.reload()}>
+          <Text style={styles.retryText}>Spróbuj ponownie</Text>
+        </Pressable>
+      </View>
+    );
   }
 
   return (

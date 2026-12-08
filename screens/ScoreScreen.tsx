@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Result } from '../data/results';
 import type { HomeStackParamList } from '../navigation/types';
@@ -11,16 +11,25 @@ type Props = NativeStackScreenProps<HomeStackParamList, 'Score'>;
 
 export default function ScoreScreen({ route, navigation }: Props) {
   const [nick, setNick] = useState('');
-  const saved = useRef(false);
-  const sending = useRef(false);
-  const sent = useRef(false);
+  const sendingRef = useRef(false);
+  const sentRef = useRef(false);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
   const resultId = useRef(`${Date.now()}-${route.params.testId}`);
   const testName = route.params.testName;
-  const [status, setStatus] = useState('Zapisuję wynik na tym urządzeniu...');
+  const [status, setStatus] = useState('Wpisz pseudonim, aby zapisać i wysłać wynik.');
 
-  async function saveResult(send: boolean) {
-    if (sending.current) return;
-    if (send) sending.current = true;
+  async function saveResult() {
+    if (sendingRef.current || sentRef.current) return;
+
+    const resultNick = nick.trim();
+    if (!resultNick) {
+      setStatus('Wpisz pseudonim przed wysłaniem wyniku.');
+      return;
+    }
+
+    sendingRef.current = true;
+    setSending(true);
 
     const now = new Date();
     const date = [
@@ -31,23 +40,25 @@ export default function ScoreScreen({ route, navigation }: Props) {
 
     const result: Result = {
       id: resultId.current,
-      nick: nick.trim() || 'Pseudonim',
+      nick: resultNick,
       score: route.params.score,
       total: route.params.total,
       type: testName,
       date,
     };
 
-    const existing = await getJSON<Result[]>(RESULTS_KEY);
-    const results = existing ?? [];
-    const updated = results.some((item) => item.id === resultId.current)
-      ? results.map((item) => item.id === resultId.current ? result : item)
-      : [result, ...results];
-    await setJSON(RESULTS_KEY, updated);
-    saved.current = true;
-
-    if (!send) {
-      setStatus(saved.current ? 'Zapisano na tym urządzeniu.' : 'Zapisano na tym urządzeniu.');
+    try {
+      const existing = await getJSON<Result[]>(RESULTS_KEY);
+      const results = existing ?? [];
+      const updated = results.some((item) => item.id === resultId.current)
+        ? results.map((item) => item.id === resultId.current ? result : item)
+        : [result, ...results];
+      await setJSON(RESULTS_KEY, updated);
+    } catch (caught) {
+      console.warn(caught);
+      setStatus('Nie udało się zapisać wyniku na tym urządzeniu.');
+      sendingRef.current = false;
+      setSending(false);
       return;
     }
 
@@ -59,21 +70,17 @@ export default function ScoreScreen({ route, navigation }: Props) {
         total: result.total,
         type: result.type,
       });
-      sent.current = true;
+      sentRef.current = true;
+      setSent(true);
       setStatus('Wysłano na serwer i zapisano na tym urządzeniu.');
     } catch (caught) {
       console.warn(caught);
       setStatus('Zapisano na tym urządzeniu. Nie udało się wysłać.');
     } finally {
-      sending.current = false;
+      sendingRef.current = false;
+      setSending(false);
     }
   }
-
-  useEffect(() => {
-    if (!saved.current) {
-      void saveResult(true);
-    }
-  }, []);
 
   return (
     <View style={styles.screen}>
@@ -88,15 +95,16 @@ export default function ScoreScreen({ route, navigation }: Props) {
           onChangeText={setNick}
           placeholder="Pseudonim"
           style={styles.input}
+          editable={!sent}
         />
         <Text style={styles.status}>{status}</Text>
         <Pressable
-          style={[styles.saveButton, sending.current && styles.saveButtonDisabled]}
-          disabled={sending.current}
-          onPress={() => void saveResult(!sent.current)}
+          style={[styles.saveButton, (sending || sent || !nick.trim()) && styles.saveButtonDisabled]}
+          disabled={sending || sent || !nick.trim()}
+          onPress={() => void saveResult()}
         >
           <Text style={styles.saveText}>
-            {sent.current ? 'Zapisz zmieniony pseudonim' : 'Zapisz wynik'}
+            {sent ? 'Wysłano wynik' : sending ? 'Wysyłanie...' : 'Zapisz i wyślij wynik'}
           </Text>
         </Pressable>
         <Pressable

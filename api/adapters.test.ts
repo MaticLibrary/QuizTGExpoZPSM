@@ -67,3 +67,23 @@ test('one broken result entry is skipped', () => {
   ]);
   assert.equal(list.length, 1);
 });
+
+test('real task response is translated', () => {
+  const list = toTaskList({
+    id: '62032610069ef9b2616c761c',
+    tasks: [
+      {
+        question: 'Układ ze wspólnym emiterem oznaczamy:',
+        answers: [
+          { content: 'OE', isCorrect: true },
+          { content: 'OB', isCorrect: false },
+        ],
+        duration: 30,
+      },
+    ],
+  });
+
+  assert.equal(list.length, 1);
+  assert.equal(list[0].question, 'Układ ze wspólnym emiterem oznaczamy:');
+  assert.equal(list[0].answers[0].isCorrect, true);
+});
