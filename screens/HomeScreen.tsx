@@ -8,17 +8,24 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMemo } from 'react';
 import type { HomeNavigation } from '../navigation/types';
-import { fetchTests } from '../api/remote';
 import { useRemote } from '../api/useRemote';
+import { getTests, type TestLoadResult } from '../db/repository';
+import { shuffle } from '../db/shuffle';
+import { useIsOnline } from '../api/network';
+import { useOfflineMode } from '../api/offline';
 import { FONTS } from '../theme';
 
 export default function HomeScreen() {
   const navigation = useNavigation<HomeNavigation>();
   const insets = useSafeAreaInsets();
-  const remote = useRemote(fetchTests);
+  const remote = useRemote<TestLoadResult>((force) => getTests(force));
+  const tests = useMemo(() => shuffle(remote.data?.tests ?? []), [remote.data]);
+  const online = useIsOnline();
+  const [offlineMode, setOfflineMode] = useOfflineMode();
 
-  if (remote.loading) {
+  if (remote.loading && !remote.data) {
     return (
       <View style={styles.state}>
         <ActivityIndicator size="large" color="#1d4f83" />
@@ -39,11 +46,48 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.screen}>
+      <View style={[styles.sourceBar, offlineMode || !online ? styles.sourceOffline : styles.sourceOnline]}>
+        <Text style={styles.sourceText}>
+          {offlineMode || !online
+            ? 'Tryb offline - dane z pamięci urządzenia'
+            : remote.data?.source === 'cache'
+              ? 'Dane z pamięci urządzenia'
+              : 'Dane świeże z serwera'}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          style={[
+            styles.offlineButton,
+            offlineMode ? styles.offlineButtonActive : styles.offlineButtonInactive,
+          ]}
+          onPress={() => {
+            setOfflineMode(!offlineMode);
+            if (offlineMode) void remote.reload();
+          }}
+        >
+          <Text style={[
+            styles.offlineButtonText,
+            offlineMode && styles.offlineButtonActiveText,
+          ]}>
+            {offlineMode ? 'Wyłącz tryb offline' : 'Tryb offline'}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          style={[styles.refreshButton, remote.loading && styles.refreshButtonDisabled]}
+          disabled={remote.loading}
+          onPress={() => void remote.reload(true)}
+        >
+          <Text style={styles.refreshButtonText}>
+            {remote.loading ? 'Pobieranie...' : 'Pobierz najnowsze'}
+          </Text>
+        </Pressable>
+      </View>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {remote.data?.map((test) => (
+        {tests.map((test) => (
           <Pressable
             key={test.id}
             style={({ pressed }) => [
@@ -113,6 +157,71 @@ const styles = StyleSheet.create({
     color: '#7a7a7a',
     fontFamily: FONTS.text,
     fontSize: 11,
+  },
+  sourceBar: {
+    minHeight: 42,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sourceOffline: {
+    backgroundColor: '#f3c969',
+  },
+  sourceOnline: {
+    backgroundColor: '#edf2f7',
+  },
+  sourceText: {
+    flex: 1,
+    color: '#4d4d4d',
+    fontFamily: FONTS.text,
+    fontSize: 11,
+  },
+  refreshText: {
+    marginLeft: 8,
+    color: '#1d4f83',
+    fontFamily: FONTS.heading,
+    fontSize: 10,
+  },
+  offlineButton: {
+    minHeight: 32,
+    marginLeft: 8,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  offlineButtonActive: {
+    backgroundColor: '#123b66',
+  },
+  offlineButtonActiveText: {
+    color: '#ffffff',
+  },
+  offlineButtonInactive: {
+    borderWidth: 1,
+    borderColor: '#1d4f83',
+  },
+  offlineButtonText: {
+    color: '#1d4f83',
+    fontFamily: FONTS.heading,
+    fontSize: 10,
+  },
+  refreshButton: {
+    minHeight: 32,
+    marginLeft: 6,
+    paddingHorizontal: 9,
+    borderRadius: 6,
+    backgroundColor: '#1d5d98',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  refreshButtonDisabled: {
+    opacity: 0.55,
+  },
+  refreshButtonText: {
+    color: '#ffffff',
+    fontFamily: FONTS.heading,
+    fontSize: 10,
   },
   footer: {
     height: 68,

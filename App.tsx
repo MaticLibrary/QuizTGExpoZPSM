@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import RootNavigator from './navigation/RootNavigator';
 import WelcomeScreen from './screens/WelcomeScreen';
 import { acceptTerms, hasAcceptedTerms } from './storage/storage';
+import { initializeOfflineMode } from './api/offline';
 
 export default function App() {
   const [accepted, setAccepted] = useState<boolean | null>(null);
@@ -21,9 +22,31 @@ export default function App() {
   const [openSansReady] = useOpenSans({ OpenSans_400Regular });
 
   useEffect(() => {
+    void initializeOfflineMode().catch(() => undefined);
+
+    let cancelled = false;
+    const startupTimeout = setTimeout(() => {
+      if (!cancelled) setAccepted(false);
+    }, 3000);
+
     hasAcceptedTerms()
-      .then((value) => setAccepted(value))
-      .catch(() => setAccepted(false));
+      .then((value) => {
+        if (!cancelled) {
+          clearTimeout(startupTimeout);
+          setAccepted(value);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          clearTimeout(startupTimeout);
+          setAccepted(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(startupTimeout);
+    };
   }, []);
 
   async function handleAccept() {

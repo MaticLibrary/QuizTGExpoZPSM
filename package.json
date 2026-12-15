@@ -6,11 +6,13 @@
     "@expo-google-fonts/merriweather": "^0.4.2",
     "@expo-google-fonts/open-sans": "^0.4.2",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/netinfo": "12.0.1",
     "@react-navigation/drawer": "^7.14.5",
     "@react-navigation/native": "^7.5.2",
     "@react-navigation/native-stack": "^7.21.1",
     "expo": "~58.0.26",
     "expo-font": "~58.0.12",
+    "expo-sqlite": "~58.0.19",
     "expo-status-bar": "~58.0.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -34,7 +36,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "tsx --test api/**/*.test.ts"
+    "test": "tsx --test api/**/*.test.ts db/**/*.test.ts"
   },
   "private": true
 }

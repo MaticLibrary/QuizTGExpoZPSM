@@ -108,13 +108,25 @@ export function toResult(raw: unknown): Result {
       ? raw.date
       : '';
 
+  const rawDate = createdOn.split(' ')[0] || createdOn.slice(0, 10);
+  let date = rawDate;
+  const isoLike = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
+  if (isoLike) {
+    const [, year, middle, end] = isoLike;
+    const middleNumber = Number(middle);
+    const endNumber = Number(end);
+    if (middleNumber > 12 && endNumber <= 12) {
+      date = `${year}-${end.padStart(2, '0')}-${middle.padStart(2, '0')}`;
+    }
+  }
+
   return {
     id,
     nick,
     score,
     total,
     type,
-    date: createdOn.split(' ')[0] || createdOn.slice(0, 10),
+    date,
   };
 }
 

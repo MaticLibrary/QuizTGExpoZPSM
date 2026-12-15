@@ -47,7 +47,7 @@ test('broken task entries are skipped', () => {
   assert.equal(list.length, 1);
 });
 
-test('result timestamp is cut down to a date', () => {
+test('result timestamp is cut down and normalized to a date', () => {
   const result = toResult({
     id: 'r1',
     nick: 'Test',
@@ -56,8 +56,20 @@ test('result timestamp is cut down to a date', () => {
     type: 'History',
     createdOn: '2026-27-11 22:39:07',
   });
-  assert.equal(result.date, '2026-27-11');
+  assert.equal(result.date, '2026-11-27');
   assert.equal(result.id, 'r1');
+});
+
+test('server DD-MM date is normalized to ISO MM-DD', () => {
+  const result = toResult({
+    id: 'r2',
+    nick: 'Test',
+    score: 4,
+    total: 10,
+    type: 'Zagadki',
+    createdOn: '2026-15-12',
+  });
+  assert.equal(result.date, '2026-12-15');
 });
 
 test('one broken result entry is skipped', () => {

@@ -12,10 +12,25 @@ import { useFocusEffect } from '@react-navigation/native';
 import { fetchResults } from '../api/remote';
 import { useRemote } from '../api/useRemote';
 import { FONTS } from '../theme';
+import { getJSON, RESULTS_KEY } from '../storage/storage';
+import type { Result } from '../data/results';
+import { mergeResults } from '../data/results';
+import { useOfflineMode } from '../api/offline';
 
 export default function ResultsScreen() {
   const [refreshing, setRefreshing] = useState(false);
-  const remote = useRemote(fetchResults);
+  const [offlineMode] = useOfflineMode();
+  const remote = useRemote(async () => {
+    const local = await getJSON<Result[]>(RESULTS_KEY) ?? [];
+    if (offlineMode) return mergeResults(local, []);
+    try {
+      const server = await fetchResults();
+      return mergeResults(local, server);
+    } catch (caught) {
+      if (local.length > 0) return local;
+      throw caught;
+    }
+  });
   const results = remote.data ?? [];
 
   useFocusEffect(
@@ -33,7 +48,7 @@ export default function ResultsScreen() {
     }
   }
 
-  if (remote.loading) {
+  if (remote.loading && !remote.data) {
     return (
       <View style={styles.state}>
         <ActivityIndicator size="large" color="#1d4f83" />
@@ -54,6 +69,11 @@ export default function ResultsScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={[styles.sourceBar, offlineMode ? styles.offlineBar : styles.onlineBar]}>
+        <Text style={styles.sourceText}>
+          {offlineMode ? 'Tryb offline - wyniki z urządzenia' : 'Wyniki lokalne i z serwera'}
+        </Text>
+      </View>
       <FlatList
         data={results}
         keyExtractor={(item) => item.id}
@@ -68,10 +88,10 @@ export default function ResultsScreen() {
         }
         renderItem={({ item }) => (
           <View style={styles.row}>
-            <View>
-              <Text style={styles.nick}>{item.nick}</Text>
+            <View style={styles.resultDetails}>
+              <Text style={styles.nick}>{item.nick || 'Nieznany użytkownik'}</Text>
               <Text style={styles.meta}>
-                {item.type} · {item.date}
+                {item.type || 'Test'} · {item.date}
               </Text>
             </View>
             <Text style={styles.result}>
@@ -88,6 +108,22 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#ffffff',
+  },
+  sourceBar: {
+    minHeight: 36,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+  },
+  offlineBar: {
+    backgroundColor: '#f3c969',
+  },
+  onlineBar: {
+    backgroundColor: '#edf2f7',
+  },
+  sourceText: {
+    color: '#4d4d4d',
+    fontFamily: FONTS.text,
+    fontSize: 11,
   },
   listContent: {
     padding: 16,
@@ -110,6 +146,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  resultDetails: {
+    flex: 1,
+    paddingRight: 12,
   },
   nick: {
     color: '#1d4f83',

@@ -6,6 +6,8 @@ import type { HomeStackParamList } from '../navigation/types';
 import { getJSON, RESULTS_KEY, setJSON } from '../storage/storage';
 import { sendResult } from '../api/remote';
 import { FONTS } from '../theme';
+import { useIsOnline } from '../api/network';
+import { useOfflineMode } from '../api/offline';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'Score'>;
 
@@ -18,6 +20,8 @@ export default function ScoreScreen({ route, navigation }: Props) {
   const resultId = useRef(`${Date.now()}-${route.params.testId}`);
   const testName = route.params.testName;
   const [status, setStatus] = useState('Wpisz pseudonim, aby zapisać i wysłać wynik.');
+  const online = useIsOnline();
+  const [offlineMode] = useOfflineMode();
 
   async function saveResult() {
     if (sendingRef.current || sentRef.current) return;
@@ -63,6 +67,14 @@ export default function ScoreScreen({ route, navigation }: Props) {
     }
 
     setStatus('Zapisano na tym urządzeniu. Wysyłanie...');
+    if (offlineMode || !online) {
+      setStatus('Zapisano na tym urządzeniu. Wysyłanie wstrzymane bez sieci.');
+      sentRef.current = false;
+      setSent(false);
+      sendingRef.current = false;
+      setSending(false);
+      return;
+    }
     try {
       await sendResult({
         nick: result.nick,

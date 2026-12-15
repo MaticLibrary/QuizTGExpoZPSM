@@ -4,10 +4,10 @@ export type Remote<T> = {
   data: T | null;
   loading: boolean;
   error: string | null;
-  reload: () => Promise<void>;
+  reload: (force?: boolean) => Promise<void>;
 };
 
-export function useRemote<T>(load: () => Promise<T>): Remote<T> {
+export function useRemote<T>(load: (force?: boolean) => Promise<T>): Remote<T> {
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
@@ -17,11 +17,23 @@ export function useRemote<T>(load: () => Promise<T>): Remote<T> {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const reload = useCallback(async () => {
+  async function withLoadTimeout(operation: Promise<T>, timeoutMs = 15000): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Czas pobierania danych został przekroczony.')), timeoutMs);
+    });
+    try {
+      return await Promise.race([operation, timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  const reload = useCallback(async (force = false) => {
     setLoading(true);
     setError(null);
     try {
-      setData(await loadRef.current());
+      setData(await withLoadTimeout(loadRef.current(force)));
     } catch (caught) {
       console.warn(caught);
       setError('Nie udało się pobrać danych. Sprawdź połączenie.');

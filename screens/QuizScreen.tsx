@@ -1,10 +1,11 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { fetchTasks } from '../api/remote';
 import { useRemote } from '../api/useRemote';
+import { getTasks, type TaskLoadResult } from '../db/repository';
+import { shuffle } from '../db/shuffle';
 import { FONTS } from '../theme';
 import type { HomeStackParamList } from '../navigation/types';
 
@@ -14,11 +15,17 @@ export default function QuizScreen({ route }: Props) {
   const navigation =
     useNavigation<NativeStackNavigationProp<HomeStackParamList, 'Quiz'>>();
   const loadTasks = useCallback(
-    () => fetchTasks(route.params.testId),
+    (force?: boolean) => getTasks(route.params.testId, force),
     [route.params.testId]
   );
-  const remote = useRemote(loadTasks);
-  const tasks = remote.data ?? [];
+  const remote = useRemote<TaskLoadResult>(loadTasks);
+  const tasks = useMemo(
+    () => shuffle(remote.data?.tasks ?? []).map((task) => ({
+      ...task,
+      answers: shuffle(task.answers),
+    })),
+    [remote.data],
+  );
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [remaining, setRemaining] = useState(-1);
@@ -68,7 +75,7 @@ export default function QuizScreen({ route }: Props) {
     }
   }, [remaining, task]);
 
-  if (remote.loading) {
+  if (remote.loading && !remote.data) {
     return (
       <View style={styles.container}>
         <ActivityIndicator size="large" color="#1d4f83" />
@@ -97,6 +104,11 @@ export default function QuizScreen({ route }: Props) {
 
   return (
     <View style={styles.screen}>
+      <Text style={styles.sourceText}>
+        {remote.data?.source === 'cache'
+          ? 'Pytania z pamięci urządzenia'
+          : 'Pytania pobrane ze serwera'}
+      </Text>
       <View style={styles.headerRow}>
         <Text style={styles.testName}>{route.params.testName ?? 'Test'} · {index + 1}/{tasks.length}</Text>
         <Text style={styles.timer}>{remaining}s</Text>
@@ -167,6 +179,12 @@ const styles = StyleSheet.create({
     color: '#1d4f83',
     fontFamily: FONTS.text,
     fontSize: 12,
+  },
+  sourceText: {
+    marginBottom: 8,
+    color: '#777777',
+    fontFamily: FONTS.text,
+    fontSize: 10,
   },
   title: {
     color: '#1d4f83',
